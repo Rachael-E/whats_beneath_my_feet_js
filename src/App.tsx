@@ -1,15 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import Globe from './Globe'
-import PointingGuide from './PointingGuide'
-import { directionThroughEarth, formatDistance, type GeoPoint } from './geodesy'
+import PointingGuide, { DirectionSummary } from './PointingGuide'
+import { directionThroughEarth, formatDistance } from './geodesy'
 import { cities } from './locations'
-
-function formatCoordinate(value: number, axis: 'lat' | 'lon') {
-  const hemisphere = axis === 'lat'
-    ? value >= 0 ? 'N' : 'S'
-    : value >= 0 ? 'E' : 'W'
-  return `${Math.abs(value).toFixed(4)}° ${hemisphere}`
-}
 
 function LocationFields({
   title,
@@ -27,7 +20,6 @@ function LocationFields({
       <label>
         {title}
         <select
-          required
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
@@ -44,28 +36,15 @@ function LocationFields({
 export default function App() {
   const [originSelection, setOriginSelection] = useState('')
   const [destinationSelection, setDestinationSelection] = useState('')
-  const [origin, setOrigin] = useState<GeoPoint | null>(null)
-  const [destination, setDestination] = useState<GeoPoint | null>(null)
-  const [error, setError] = useState('')
   const [showInfo, setShowInfo] = useState(false)
+  const [isAiming, setIsAiming] = useState(false)
 
-  const applyLocations = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const first = cities.find((city) => city.id === originSelection)
-    const second = cities.find((city) => city.id === destinationSelection)
-    if (!first || !second || first.id === second.id) {
-      setError('Choose two different locations.')
-      return
-    }
-    setError('')
-    setOrigin(first)
-    setDestination(second)
-  }
-
+  const origin = cities.find((city) => city.id === originSelection) ?? null
+  const destination = cities.find((city) => city.id === destinationSelection) ?? null
   const direction = origin && destination ? directionThroughEarth(origin, destination) : null
 
   return (
-    <main>
+    <main className={isAiming ? 'aiming-mode' : undefined}>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" />
@@ -74,16 +53,19 @@ export default function App() {
         <button className="icon-button" onClick={() => setShowInfo(true)} aria-label="Open information">i</button>
       </header>
 
-      <section className="globe-stage">
-        <Globe origin={origin} destination={destination} />
-        <div className="globe-hint">
-          <span className="pulse-dot" />
-          Drag to rotate · Scroll or pinch to zoom
+      <section className={`globe-stage${isAiming ? ' is-aiming' : ''}`}>
+        <div className="map-view" aria-hidden={isAiming}>
+          <Globe origin={origin} destination={destination} />
+          <div className="globe-hint">
+            <span className="pulse-dot" />
+            Drag to rotate · Scroll or pinch to zoom
+          </div>
         </div>
+        {direction && <PointingGuide direction={direction} isAiming={isAiming} onViewChange={setIsAiming} />}
       </section>
 
       <section className="data-panel">
-        <form className="places-form" onSubmit={applyLocations}>
+        <section className="places-form">
           <div className="form-heading">
             <span className="eyebrow">A line across the planet</span>
             <h1>Choose two locations</h1>
@@ -91,36 +73,24 @@ export default function App() {
           <div className="city-fields">
             <LocationFields title="Starting location" value={originSelection} excluded={destinationSelection} onChange={(value) => {
               setOriginSelection(value)
-              setOrigin(null)
-              setError('')
+              if (!value) setIsAiming(false)
             }} />
             <LocationFields title="Other location" value={destinationSelection} excluded={originSelection} onChange={(value) => {
               setDestinationSelection(value)
-              setDestination(null)
-              setError('')
+              if (!value) setIsAiming(false)
             }} />
           </div>
-          <button className="search-button" type="submit">Show locations</button>
-        </form>
-
-        {error && <p className="lookup-message" role="alert">{error}</p>}
+        </section>
 
         <div className="metrics">
-          <div>
-            <span>Starting coordinates</span>
-            <strong>{origin ? `${formatCoordinate(origin.lat, 'lat')} · ${formatCoordinate(origin.lon, 'lon')}` : '—'}</strong>
-          </div>
-          <div>
-            <span>Other coordinates</span>
-            <strong>{destination ? `${formatCoordinate(destination.lat, 'lat')} · ${formatCoordinate(destination.lon, 'lon')}` : '—'}</strong>
-          </div>
           <div>
             <span>Straight-line distance through Earth</span>
             <strong>{direction === null ? '—' : formatDistance(direction.distance)}</strong>
           </div>
         </div>
 
-        <PointingGuide direction={direction} />
+        <DirectionSummary direction={direction} />
+
       </section>
 
       {showInfo && (
@@ -128,14 +98,14 @@ export default function App() {
           <section className="modal" onClick={(event) => event.stopPropagation()}>
             <button className="modal-close" onClick={() => setShowInfo(false)} aria-label="Close">×</button>
             <span className="eyebrow">How it works</span>
-            <h2>Choose two places</h2>
-            <p>Choose two built-in cities, then select Show locations. Their approximate coordinates appear below the globe.</p>
-            <p>Drag the globe to rotate it. Scroll or pinch to zoom. The locally hosted globe image does not gain detail as you zoom.</p>
-            <p>Phone guidance estimates the straight line through Earth from the selected starting location. It requires motion permission and manual true-north calibration in portrait orientation. The sensor compass is approximate and may show magnetic north instead of true north.</p>
-            <p>The transparent aiming globe is a spherical illustration, not a map. Its two markers overlap when the phone points along the through-Earth line.</p>
-            <p>The app does not use GPS, geocoding, or external map tiles. Coordinates, calculations and orientation readings stay in your browser and are not saved as a history.</p>
-            <p>The hosting provider receives your IP address when you load the app.</p>
-            <p>If a third-party mapping or geocoding service is added in future, it may receive your IP address and the areas or place names requested. HTTPS protects requests in transit but does not hide them from the receiving service.</p>
+            <h2>How to use the app</h2>
+            <ol>
+              <li>Choose two cities. The globe updates automatically. Drag to rotate it; scroll or pinch to zoom.</li>
+              <li>On a phone in portrait, select <strong>Point toward destination</strong> on the globe and allow orientation access if asked.</li>
+              <li>Hold the phone flat, screen up, with its top edge pointing to true north using a trusted reference, then select <strong>Set north</strong>. The sensor compass may show magnetic north.</li>
+              <li>Point the phone&apos;s top edge toward the destination and tilt it downward until the globe markers overlap. Use <strong>Back to map</strong> to stop guidance.</li>
+            </ol>
+            <p>Guidance applies at the selected starting city and is approximate, not navigation.</p>
           </section>
         </div>
       )}

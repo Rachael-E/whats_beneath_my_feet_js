@@ -39,7 +39,7 @@ export default function AimingGlobe({ direction, pose }: { direction: EarthDirec
   return (
     <div className="aiming-visual">
       <span className="visual-title">Aiming globe</span>
-      <svg viewBox="0 0 200 200" role="img" aria-label="Transparent schematic globe viewed along the phone's top edge. Blue marks the start and orange marks the destination. Point the phone until the markers overlap.">
+      <svg viewBox="0 0 200 200" role="img" aria-label="Transparent schematic globe viewed along the phone's top edge. The blue start is drawn in front of the outlined orange destination. Point the phone until the markers overlap.">
         <circle cx={center} cy={center} r={radius} className="aiming-sphere" />
         {grid.map((line, index) => (
           <polyline
@@ -52,12 +52,12 @@ export default function AimingGlobe({ direction, pose }: { direction: EarthDirec
           />
         ))}
         <line x1={origin.x} y1={origin.y} x2={target.x} y2={target.y} className="aiming-line" />
-        <circle cx={origin.x} cy={origin.y} r="7" className="aiming-origin" />
-        <circle cx={target.x} cy={target.y} r="4" className="aiming-target" />
+        <circle cx={target.x} cy={target.y} r="8" className="aiming-target" />
+        <circle cx={origin.x} cy={origin.y} r="5" className="aiming-origin" />
       </svg>
       <span className="visual-caption">Looking along the phone&apos;s top edge</span>
       <span className="visual-caption">{aligned ? 'Approximately aligned' : overlapping ? 'Point the other way' : 'Overlap the markers to aim'}</span>
-      <span className="visual-legend"><span>● Start</span> <span>● Destination</span></span>
+      <span className="visual-legend"><span>● Start (front)</span> <span>○ Destination (behind)</span></span>
     </div>
   )
 }

@@ -40,7 +40,38 @@ function Compass({ heading, calibrated }: { heading: number | null; calibrated: 
   )
 }
 
-export default function PointingGuide({ direction }: { direction: EarthDirection | null }) {
+export function DirectionSummary({ direction }: { direction: EarthDirection | null }) {
+  return (
+    <section className="direction-summary" aria-label="Direction through Earth">
+      <span className="eyebrow">Point toward the other location</span>
+      {direction ? (
+        <>
+          <div className="direction-values">
+            <div>
+              <span>True-north bearing</span>
+              <strong>{direction.bearing === null ? 'Straight down' : `${Math.round(direction.bearing) % 360}° ${compassDirection(direction.bearing)}`}</strong>
+            </div>
+            <div>
+              <span>Angle below horizontal</span>
+              <strong>{direction.depression.toFixed(1)}° down</strong>
+            </div>
+          </div>
+          <p>These directions apply at the selected starting location, not necessarily where you are now.</p>
+        </>
+      ) : <p>Choose two different locations to calculate a direction.</p>}
+    </section>
+  )
+}
+
+export default function PointingGuide({
+  direction,
+  isAiming,
+  onViewChange,
+}: {
+  direction: EarthDirection
+  isAiming: boolean
+  onViewChange: (isAiming: boolean) => void
+}) {
   const [status, setStatus] = useState<SensorStatus>('idle')
   const [message, setMessage] = useState('')
   const [reading, setReading] = useState<Reading | null>(null)
@@ -48,6 +79,8 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
   const cleanupRef = useRef<(() => void) | null>(null)
   const mountedRef = useRef(false)
   const generationRef = useRef(0)
+  const entryRef = useRef<HTMLButtonElement>(null)
+  const wasAimingRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -57,6 +90,11 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
       cleanupRef.current?.()
     }
   }, [])
+
+  useEffect(() => {
+    if (!isAiming && wasAimingRef.current) entryRef.current?.focus()
+    wasAimingRef.current = isAiming
+  }, [isAiming])
 
   const start = async () => {
     const generation = ++generationRef.current
@@ -153,80 +191,80 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
   const heading = reading?.bearing !== null && reading?.bearing !== undefined && northReference !== null
     ? normalizeHeading(reading.bearing - northReference)
     : null
-  const turn = direction?.bearing !== null && direction?.bearing !== undefined && heading !== null
+  const turn = direction.bearing !== null && heading !== null
     ? headingDifference(direction.bearing, heading)
     : null
-  const tilt = direction && reading ? direction.depression - reading.depression : null
+  const tilt = reading ? direction.depression - reading.depression : null
+
+  if (!isAiming) {
+    return (
+      <div className="pointing-entry">
+        <button type="button" className="guide-button" ref={entryRef} onClick={() => {
+          onViewChange(true)
+          void start()
+        }}>Point toward destination</button>
+        <span>Uses phone orientation</span>
+      </div>
+    )
+  }
 
   return (
-    <section className="pointing-guide" aria-label="Direction through Earth">
-      <span className="eyebrow">Point toward the other location</span>
-      {!direction ? (
+    <section className="pointing-guide" aria-label="Phone pointing guidance">
+      <div className="pointing-header">
+        <button type="button" className="guide-button" autoFocus onClick={() => {
+          stop()
+          onViewChange(false)
+        }}>Back to map</button>
+        <span className="eyebrow">Point toward the other location</span>
+      </div>
+      {status === 'waiting' && <p role="status">Requesting access or waiting for orientation readings…</p>}
+      {message && <p className="lookup-message" role="status">{message}</p>}
+      {(status === 'idle' || status === 'error') && (
         <>
-          <p>Choose two different locations to calculate a direction.</p>
-          {status !== 'idle' && <button type="button" className="guide-button" onClick={stop}>Stop phone guidance</button>}
+          <p>Orientation access is requested where required. Your browser may remember a previous choice and not show a prompt.</p>
+          <button type="button" className="guide-button" onClick={start}>Retry phone guidance</button>
         </>
-      ) : (
-        <>
-          <div className="direction-values">
-            <div>
-              <span>True-north bearing</span>
-              <strong>{direction.bearing === null ? 'Straight down' : `${Math.round(direction.bearing) % 360}° ${compassDirection(direction.bearing)}`}</strong>
-            </div>
-            <div>
-              <span>Angle below horizontal</span>
-              <strong>{direction.depression.toFixed(1)}° down</strong>
-            </div>
-          </div>
-          <p>These directions apply at the selected starting location, not necessarily where you are now.</p>
-          <p>Hold your phone in portrait with its screen facing up. Point its top edge toward the target and tilt it toward the ground.</p>
-          {status === 'idle' || status === 'error' ? (
-            <button type="button" className="guide-button" onClick={start}>Enable phone guidance</button>
-          ) : (
-            <button type="button" className="guide-button" onClick={stop}>Stop phone guidance</button>
-          )}
-          {status === 'waiting' && <p role="status">Waiting for orientation readings…</p>}
-          {message && <p className="lookup-message" role="status">{message}</p>}
-          {status === 'ready' && reading && (
-            <>
-              {reading.landscape ? (
-                <p className="lookup-message">Rotate your phone to portrait to use guidance.</p>
+      )}
+      {status === 'ready' && reading && (
+        reading.landscape ? (
+          <p className="lookup-message">Rotate your phone to portrait to use guidance.</p>
+        ) : (
+          <>
+            <div className="sensor-visuals">
+              <Compass heading={northReference === null ? reading.compass : heading} calibrated={northReference !== null} />
+              {northReference !== null && reading.gamma !== null ? (
+                <AimingGlobe direction={direction} pose={{
+                  alpha: reading.alpha,
+                  beta: reading.beta,
+                  gamma: reading.gamma,
+                  northReference,
+                }} />
               ) : (
-                <>
-                  <p>To calibrate, hold the phone flat with its top edge pointing to <strong>true north</strong>, then select Set north. Magnetic north can differ.</p>
-                  <div className="sensor-visuals">
-                    <Compass heading={northReference === null ? reading.compass : heading} calibrated={northReference !== null} />
-                    {northReference !== null && reading.gamma !== null ? (
-                      <AimingGlobe direction={direction} pose={{
-                        alpha: reading.alpha,
-                        beta: reading.beta,
-                        gamma: reading.gamma,
-                        northReference,
-                      }} />
-                    ) : (
-                      <div className="aiming-visual aiming-placeholder">
-                        <span className="visual-title">Aiming globe</span>
-                        <p>{reading.gamma === null ? 'Full orientation readings are unavailable on this device.' : 'Set north to show the aiming globe.'}</p>
-                      </div>
-                    )}
-                  </div>
-                  {northReference === null && <p>Hold the phone flat for the approximate sensor compass. If north is unavailable, use another trusted reference.</p>}
-                  <button type="button" className="guide-button" disabled={!canCalibrate} onClick={() => setNorthReference(reading.bearing)}>Set north</button>
-                  {!canCalibrate && <p>Hold the phone flat to calibrate.</p>}
-                  {northReference !== null && (
-                    <div className="guidance-readout" aria-live="polite">
-                      <strong>{turn === null
-                        ? direction.bearing === null ? 'Bearing is not needed: aim straight down.' : 'Heading unavailable while pointing vertically.'
-                        : Math.abs(turn) < 3 ? 'Approximately on bearing' : `Turn ${Math.round(Math.abs(turn))}° ${turn > 0 ? 'right' : 'left'}`}</strong>
-                      <span>{tilt !== null && (Math.abs(tilt) < 3 ? 'Approximately on angle' : `Tilt ${Math.round(Math.abs(tilt))}° ${tilt > 0 ? 'down' : 'up'}`)}</span>
-                    </div>
-                  )}
-                  <p>Sensor readings can drift or be inaccurate. Recalibrate when needed; this is approximate guidance, not navigation.</p>
-                </>
+                <div className="aiming-visual aiming-placeholder">
+                  <span className="visual-title">Aiming globe</span>
+                  <p>{reading.gamma === null ? 'Full orientation readings are unavailable on this device.' : 'Set north to show the aiming globe.'}</p>
+                </div>
               )}
-            </>
-          )}
-        </>
+            </div>
+            {northReference === null && <p>Hold the phone flat, screen up, with its top edge pointing to <strong>true north</strong> using a trusted reference, then select Set north. The sensor compass may show magnetic north.</p>}
+            <button type="button" className="guide-button" disabled={!canCalibrate} title="Hold the phone flat to calibrate" onClick={() => setNorthReference(reading.bearing)}>
+              {northReference === null ? 'Set north' : 'Recalibrate north'}
+            </button>
+            {northReference === null && !canCalibrate && <p>Hold the phone flat to calibrate.</p>}
+            {northReference !== null && (
+              <>
+                <p>Point the phone&apos;s top edge toward the target and tilt it toward the ground.</p>
+                <div className="guidance-readout" aria-live="polite">
+                  <strong>{turn === null
+                    ? direction.bearing === null ? 'Bearing is not needed: aim straight down.' : 'Heading unavailable while pointing vertically.'
+                    : Math.abs(turn) < 3 ? 'Approximately on bearing' : `Turn ${Math.round(Math.abs(turn))}° ${turn > 0 ? 'right' : 'left'}`}</strong>
+                  <span>{tilt !== null && (Math.abs(tilt) < 3 ? 'Approximately on angle' : `Tilt ${Math.round(Math.abs(tilt))}° ${tilt > 0 ? 'down' : 'up'}`)}</span>
+                </div>
+              </>
+            )}
+            <p>Sensor readings can drift or be inaccurate. This is approximate guidance, not navigation.</p>
+          </>
+        )
       )}
     </section>
   )

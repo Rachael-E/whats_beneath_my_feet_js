@@ -46,6 +46,8 @@ main {
 }
 
 .globe-stage { position: relative; min-height: 0; overflow: hidden; }
+.map-view { width: 100%; height: 100%; }
+.globe-stage.is-aiming .map-view { position: absolute; inset: 0; visibility: hidden; }
 .globe { width: 100%; height: 100%; position: relative; }
 .cesium-host { width: 100%; height: 100%; }
 .globe canvas { display: block; cursor: grab; }
@@ -64,6 +66,9 @@ main {
   pointer-events: none;
 }
 .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: #74c2cf; box-shadow: 0 0 9px #74c2cf; }
+.pointing-entry { position: absolute; top: 12px; right: 12px; display: grid; justify-items: end; gap: 4px; }
+.pointing-entry .guide-button { background: rgba(7,16,19,.9); }
+.pointing-entry span { padding: 3px 6px; border-radius: 4px; background: rgba(7,16,19,.8); color: #b9d4d6; font-size: 10px; }
 
 .data-panel {
   border-top: 1px solid rgba(255,255,255,.08);
@@ -82,11 +87,6 @@ main {
 }
 .city-fields select option { color: #edf3f5; background: #10191b; }
 .city-fields select:focus { border-color: #83aeb7; box-shadow: 0 0 0 2px rgba(131,174,183,.12); }
-.search-button {
-  height: 44px; border-radius: 7px; border: 0;
-  background: #b9d4d6; color: #102225; font-weight: 750; font-size: 12px;
-}
-
 .lookup-message { margin: 10px 0 0; color: #e7ae89; font-size: 11px; line-height: 1.5; }
 
 .metrics {
@@ -97,8 +97,11 @@ main {
 .metrics div { display: grid; gap: 3px; }
 .metrics span { color: #71878b; font-size: 10px; }
 .metrics strong { font-size: 12px; font-weight: 600; }
-.pointing-guide { margin-top: 16px; padding: 14px; border: 1px solid rgba(131,174,183,.2); border-radius: 8px; }
-.pointing-guide p { color: #a6b5b7; font-size: 12px; line-height: 1.5; }
+.direction-summary { margin-top: 16px; padding: 14px; border: 1px solid rgba(131,174,183,.2); border-radius: 8px; }
+.direction-summary p, .pointing-guide p { color: #a6b5b7; font-size: 12px; line-height: 1.5; }
+.pointing-guide { position: relative; padding: 14px 16px; background: #0c191d; }
+.pointing-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.aiming-mode { grid-template-rows: 58px auto auto; }
 .direction-values { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .direction-values div, .guidance-readout { display: grid; gap: 4px; }
 .direction-values span { color: #91a6a9; font-size: 11px; }
@@ -125,14 +128,15 @@ main {
 .aiming-grid { fill: none; stroke: rgba(131,174,183,.28); stroke-width: 1; }
 .aiming-line { stroke: #ffa279; stroke-width: 2; stroke-dasharray: 4 3; }
 .aiming-origin { fill: #6eb6ff; stroke: #edf3f5; stroke-width: 1.5; }
-.aiming-target { fill: #ff9770; stroke: #102225; stroke-width: 1; }
+.aiming-target { fill: none; stroke: #ffa279; stroke-width: 2.5; stroke-dasharray: 4 2; }
 .aiming-placeholder { min-height: 140px; padding: 12px; border: 1px dashed rgba(131,174,183,.25); border-radius: 10px; align-content: center; }
 .aiming-placeholder p { margin: 4px 0; }
-
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(3,8,9,.74); backdrop-filter: blur(8px); display: grid; place-items: end center; }
 .modal { position: relative; width: min(860px, 100%); max-height: 90svh; overflow-y: auto; border-radius: 20px 20px 0 0; background: #10191b; padding: 28px 24px 32px; border: 1px solid rgba(255,255,255,.09); }
 .modal h2 { margin: 8px 0 12px; font-size: 24px; }
 .modal p { color: #a6b5b7; font-size: 13px; line-height: 1.55; }
+.modal ol { padding-left: 20px; color: #a6b5b7; font-size: 13px; line-height: 1.55; }
+.modal li + li { margin-top: 8px; }
 .modal a { color: #b9d4d6; }
 .modal-close { position: absolute; right: 18px; top: 14px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,.1); background: transparent; color: #a6b5b7; }
 
@@ -147,7 +151,6 @@ main {
   .globe-stage { border-inline: 1px solid rgba(255,255,255,.07); }
   .data-panel { border-radius: 0 0 14px 14px; }
   .city-fields { grid-template-columns: 1fr 1fr; }
-  .metrics { grid-template-columns: 1fr 1fr 1fr; }
   .modal { border-radius: 16px; margin-bottom: 24px; }
   .modal-backdrop { place-items: center; }
 }

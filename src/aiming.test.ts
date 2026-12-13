@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { projectForPhone, targetOnSphere } from './aiming'
+import AimingGlobe from './AimingGlobe'
 
 describe('phone-relative aiming globe', () => {
   const target = targetOnSphere({ bearing: 0, depression: 45, distance: 1 })
@@ -34,5 +37,22 @@ describe('phone-relative aiming globe', () => {
     expect(opposite.x).toBeCloseTo(0)
     expect(opposite.y).toBeCloseTo(0)
     expect(opposite.z).toBeCloseTo(-1)
+  })
+
+  it('keeps the start visible in front without reversing the aiming direction', () => {
+    const direction = { bearing: 0, depression: 45, distance: 1 }
+    const pose = { alpha: 0, beta: -45, gamma: 0, northReference: 0 }
+    const aligned = renderToStaticMarkup(createElement(AimingGlobe, { direction, pose }))
+    const opposite = renderToStaticMarkup(createElement(AimingGlobe, {
+      direction,
+      pose: { ...pose, alpha: 180, beta: 45 },
+    }))
+
+    for (const html of [aligned, opposite]) {
+      expect(html.indexOf('class="aiming-target"')).toBeGreaterThan(-1)
+      expect(html.indexOf('class="aiming-origin"')).toBeGreaterThan(html.indexOf('class="aiming-target"'))
+    }
+    expect(aligned).toContain('Approximately aligned')
+    expect(opposite).toContain('Point the other way')
   })
 })
