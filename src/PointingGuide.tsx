@@ -1,21 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EarthDirection } from './geodesy'
 import AimingGlobe from './AimingGlobe'
-import { headingDifference, normalizeHeading, phoneDirection, sensorCompassHeading, type PhoneDirection } from './orientation'
-
-type Reading = PhoneDirection & { alpha: number; beta: number; gamma: number | null; compass: number | null; landscape: boolean }
-type SensorStatus = 'idle' | 'waiting' | 'ready' | 'error'
-
-function isLandscape(): boolean {
-  const type = window.screen.orientation?.type
-  if (type) return type.startsWith('landscape')
-  return Math.abs(Number(window.orientation ?? 0)) === 90
-}
-
-function compassDirection(bearing: number): string {
-  const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
-  return names[Math.round(bearing / 45) % names.length]
-}
+import { headingDifference, normalizeHeading } from './orientation'
+import { usePhoneOrientation } from './usePhoneOrientation'
 
 function Compass({ heading, calibrated }: { heading: number | null; calibrated: boolean }) {
   return (
@@ -40,27 +27,6 @@ function Compass({ heading, calibrated }: { heading: number | null; calibrated: 
   )
 }
 
-export function DirectionSummary({ direction, startingLocation }: { direction: EarthDirection | null; startingLocation?: string }) {
-  const title = `Orientation relative to ${startingLocation ?? 'starting location'}`
-  return (
-    <section className="direction-summary" aria-label={title}>
-      <span className="eyebrow">{title}</span>
-      {direction ? (
-        <div className="direction-values">
-          <div>
-            <span>True-north bearing</span>
-            <strong>{direction.bearing === null ? 'Straight down' : `${Math.round(direction.bearing) % 360}° ${compassDirection(direction.bearing)}`}</strong>
-          </div>
-          <div>
-            <span>Angle below horizontal</span>
-            <strong>{direction.depression.toFixed(1)}° down</strong>
-          </div>
-        </div>
-      ) : <p>Choose two different locations to calculate a direction.</p>}
-    </section>
-  )
-}
-
 export default function PointingGuide({
   direction,
   isAiming,
@@ -70,115 +36,19 @@ export default function PointingGuide({
   isAiming: boolean
   onViewChange: (isAiming: boolean) => void
 }) {
-  const [status, setStatus] = useState<SensorStatus>('idle')
-  const [message, setMessage] = useState('')
-  const [reading, setReading] = useState<Reading | null>(null)
+  const { status, message, reading, start, stop } = usePhoneOrientation()
   const [northReference, setNorthReference] = useState<number | null>(null)
-  const cleanupRef = useRef<(() => void) | null>(null)
-  const mountedRef = useRef(false)
-  const generationRef = useRef(0)
   const entryRef = useRef<HTMLButtonElement>(null)
   const wasAimingRef = useRef(false)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      generationRef.current += 1
-      cleanupRef.current?.()
-    }
-  }, [])
 
   useEffect(() => {
     if (!isAiming && wasAimingRef.current) entryRef.current?.focus()
     wasAimingRef.current = isAiming
   }, [isAiming])
 
-  const start = async () => {
-    const generation = ++generationRef.current
-    cleanupRef.current?.()
-    cleanupRef.current = null
-    setReading(null)
+  const startGuidance = () => {
     setNorthReference(null)
-    setMessage('')
-
-    if (!window.isSecureContext || typeof DeviceOrientationEvent === 'undefined') {
-      setStatus('error')
-      setMessage('Orientation sensors require HTTPS or localhost and a supported device.')
-      return
-    }
-    setStatus('waiting')
-    try {
-      const api = DeviceOrientationEvent as typeof DeviceOrientationEvent & {
-        requestPermission?: () => Promise<PermissionState>
-      }
-      if (api.requestPermission && await api.requestPermission() !== 'granted') {
-        if (mountedRef.current && generation === generationRef.current) {
-          setStatus('error')
-          setMessage('Orientation permission was denied. Allow motion access in your browser settings.')
-        }
-        return
-      }
-    } catch (error) {
-      console.error('Unable to request orientation permission:', error)
-      if (mountedRef.current && generation === generationRef.current) {
-        setStatus('error')
-        setMessage('Could not request orientation permission. Check your browser settings.')
-      }
-      return
-    }
-    if (!mountedRef.current || generation !== generationRef.current) return
-
-    let activeEvent: string | null = null
-    let lastUpdate = -Infinity
-    let compassReading: { heading: number; time: number } | null = null
-    const timer = window.setTimeout(() => {
-      cleanupRef.current?.()
-      cleanupRef.current = null
-      setStatus('error')
-      setMessage('No orientation readings received. Check browser permissions or try a phone.')
-    }, 5000)
-    const onOrientation = (event: DeviceOrientationEvent) => {
-      if (event.alpha === null || event.beta === null || !Number.isFinite(event.alpha) || !Number.isFinite(event.beta)) return
-      const now = performance.now()
-      const compass = sensorCompassHeading(event)
-      if (compass !== null) compassReading = { heading: compass, time: now }
-      if (activeEvent && activeEvent !== event.type) return
-      activeEvent = event.type
-      if (now - lastUpdate < 100) return
-      lastUpdate = now
-      window.clearTimeout(timer)
-      setStatus('ready')
-      setMessage('')
-      const gamma = event.gamma !== null && Number.isFinite(event.gamma) ? event.gamma : null
-      const flat = gamma !== null
-        && Math.cos(event.beta * Math.PI / 180) * Math.cos(gamma * Math.PI / 180) >= Math.cos(15 * Math.PI / 180)
-      setReading({
-        ...phoneDirection(event.alpha, event.beta),
-        alpha: event.alpha,
-        beta: event.beta,
-        gamma,
-        compass: flat && compassReading && now - compassReading.time < 1500 ? compassReading.heading : null,
-        landscape: isLandscape(),
-      })
-    }
-    window.addEventListener('deviceorientation', onOrientation)
-    window.addEventListener('deviceorientationabsolute', onOrientation)
-    cleanupRef.current = () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('deviceorientation', onOrientation)
-      window.removeEventListener('deviceorientationabsolute', onOrientation)
-    }
-  }
-
-  const stop = () => {
-    generationRef.current += 1
-    cleanupRef.current?.()
-    cleanupRef.current = null
-    setStatus('idle')
-    setReading(null)
-    setNorthReference(null)
-    setMessage('')
+    void start()
   }
 
   const canCalibrate = reading !== null && !reading.landscape
@@ -199,7 +69,7 @@ export default function PointingGuide({
       <div className="pointing-entry">
         <button type="button" className="guide-button" ref={entryRef} onClick={() => {
           onViewChange(true)
-          void start()
+          startGuidance()
         }}>Point toward destination</button>
         <span>Uses phone orientation</span>
       </div>
@@ -211,6 +81,7 @@ export default function PointingGuide({
       <div className="pointing-header">
         <button type="button" className="guide-button" autoFocus onClick={() => {
           stop()
+          setNorthReference(null)
           onViewChange(false)
         }}>Back to map</button>
         <span className="eyebrow">Point toward the other location</span>
@@ -220,7 +91,7 @@ export default function PointingGuide({
       {(status === 'idle' || status === 'error') && (
         <>
           <p>Orientation access is requested where required. Your browser may remember a previous choice and not show a prompt.</p>
-          <button type="button" className="guide-button" onClick={start}>Retry phone guidance</button>
+          <button type="button" className="guide-button" onClick={startGuidance}>Retry phone guidance</button>
         </>
       )}
       {status === 'ready' && reading && (

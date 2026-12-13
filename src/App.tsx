@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Globe from './Globe'
-import PointingGuide, { DirectionSummary } from './PointingGuide'
+import PointingGuide from './PointingGuide'
+import DirectionSummary from './DirectionSummary'
 import { directionThroughEarth, formatDistance } from './geodesy'
 import { cities } from './locations'
 
@@ -36,8 +37,8 @@ function LocationFields({
 export default function App() {
   const [originSelection, setOriginSelection] = useState('')
   const [destinationSelection, setDestinationSelection] = useState('')
-  const [showInfo, setShowInfo] = useState(false)
   const [isAiming, setIsAiming] = useState(false)
+  const infoRef = useRef<HTMLDialogElement>(null)
 
   const origin = cities.find((city) => city.id === originSelection) ?? null
   const destination = cities.find((city) => city.id === destinationSelection) ?? null
@@ -50,7 +51,7 @@ export default function App() {
           <span className="brand-mark" />
           <span>Through the Earth</span>
         </div>
-        <button className="icon-button" onClick={() => setShowInfo(true)} aria-label="Open information">i</button>
+        <button className="icon-button" onClick={() => infoRef.current?.showModal()} aria-label="Open information">i</button>
       </header>
 
       <section className={`globe-stage${isAiming ? ' is-aiming' : ''}`}>
@@ -93,21 +94,27 @@ export default function App() {
         <p className="reading-notice">Readings are approximate!</p>
       </section>
 
-      {showInfo && (
-        <div className="modal-backdrop" onClick={() => setShowInfo(false)}>
-          <section className="modal" onClick={(event) => event.stopPropagation()}>
-            <button className="modal-close" onClick={() => setShowInfo(false)} aria-label="Close">×</button>
-            <span className="eyebrow">How it works</span>
-            <h2>How to use the app</h2>
-            <ol>
-              <li>Choose two cities. The globe updates automatically. Drag to rotate it; scroll or pinch to zoom.</li>
-              <li>On a phone in portrait, select <strong>Point toward destination</strong> on the globe and allow orientation access if asked.</li>
-              <li>Hold the phone flat, screen up, with its top edge pointing to true north using a trusted reference, then select <strong>Set north</strong>. The sensor compass may show magnetic north.</li>
-              <li>Point the phone&apos;s top edge toward the destination and tilt it downward until the globe markers overlap. Use <strong>Back to map</strong> to stop guidance.</li>
-            </ol>
-          </section>
-        </div>
-      )}
+      <dialog ref={infoRef} className="modal" aria-labelledby="info-title" onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.currentTarget.close()
+        }
+      }} onClick={(event) => {
+        const bounds = event.currentTarget.getBoundingClientRect()
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+          event.currentTarget.close()
+        }
+      }}>
+        <button className="modal-close" onClick={() => infoRef.current?.close()} aria-label="Close">×</button>
+        <span className="eyebrow">How it works</span>
+        <h2 id="info-title">How to use the app</h2>
+        <ol>
+          <li>Choose two cities. The globe updates automatically. Drag to rotate it; scroll or pinch to zoom.</li>
+          <li>On a phone in portrait, select <strong>Point toward destination</strong> on the globe and allow orientation access if asked.</li>
+          <li>Hold the phone flat, screen up, with its top edge pointing to true north using a trusted reference, then select <strong>Set north</strong>. The sensor compass may show magnetic north.</li>
+          <li>Point the phone&apos;s top edge toward the destination and tilt it downward until the globe markers overlap. Use <strong>Back to map</strong> to stop guidance.</li>
+        </ol>
+      </dialog>
     </main>
   )
 }

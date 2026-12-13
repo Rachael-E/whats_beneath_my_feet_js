@@ -1,7 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import PointingGuide, { DirectionSummary } from './PointingGuide'
+import PointingGuide from './PointingGuide'
+import DirectionSummary from './DirectionSummary'
 
 describe('pointing view', () => {
   it('switches the map entry button for a return control in pointing mode', () => {
