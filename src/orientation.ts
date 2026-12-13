@@ -21,3 +21,23 @@ export function phoneDirection(alpha: number, beta: number): PhoneDirection {
     depression: -Math.atan2(vertical, Math.abs(horizontal)) * 180 / Math.PI,
   }
 }
+
+type CompassEvent = Pick<DeviceOrientationEvent, 'type' | 'alpha' | 'beta' | 'absolute'> & {
+  webkitCompassHeading?: number
+  webkitCompassAccuracy?: number
+}
+
+export function sensorCompassHeading(event: CompassEvent): number | null {
+  const { webkitCompassHeading, webkitCompassAccuracy } = event
+  if (typeof webkitCompassHeading === 'number' && Number.isFinite(webkitCompassHeading)
+    && webkitCompassHeading >= 0 && webkitCompassHeading < 360
+    && (webkitCompassAccuracy === undefined || (Number.isFinite(webkitCompassAccuracy) && webkitCompassAccuracy >= 0))) {
+    return webkitCompassHeading
+  }
+  if ((event.absolute || event.type === 'deviceorientationabsolute')
+    && event.alpha !== null && event.beta !== null
+    && Number.isFinite(event.alpha) && Number.isFinite(event.beta)) {
+    return phoneDirection(event.alpha, event.beta).bearing
+  }
+  return null
+}

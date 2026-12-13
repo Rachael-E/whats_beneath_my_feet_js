@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EarthDirection } from './geodesy'
-import { headingDifference, normalizeHeading, phoneDirection, type PhoneDirection } from './orientation'
+import AimingGlobe from './AimingGlobe'
+import { headingDifference, normalizeHeading, phoneDirection, sensorCompassHeading, type PhoneDirection } from './orientation'
 
-type Reading = PhoneDirection & { landscape: boolean }
+type Reading = PhoneDirection & { alpha: number; beta: number; gamma: number | null; compass: number | null; landscape: boolean }
 type SensorStatus = 'idle' | 'waiting' | 'ready' | 'error'
 
 function isLandscape(): boolean {
@@ -14,6 +15,29 @@ function isLandscape(): boolean {
 function compassDirection(bearing: number): string {
   const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
   return names[Math.round(bearing / 45) % names.length]
+}
+
+function Compass({ heading, calibrated }: { heading: number | null; calibrated: boolean }) {
+  return (
+    <div className="compass-visual">
+      <span className="visual-title">Compass</span>
+      <svg viewBox="0 0 160 160" role="img" aria-label={heading === null ? 'Compass unavailable' : `Phone heading approximately ${Math.round(heading) % 360} degrees`}>
+        <circle cx="80" cy="80" r="67" className="compass-circle" />
+        {heading !== null && (
+          <g transform={`rotate(${-heading} 80 80)`}>
+            <path d="M80 20 L75 35 L85 35 Z" className="compass-north" />
+            <text x="80" y="15" className="compass-north-label">N</text>
+            <text x="145" y="84">E</text>
+            <text x="80" y="150">S</text>
+            <text x="15" y="84">W</text>
+          </g>
+        )}
+        <path d="M80 39 L75 49 L85 49 Z" className="compass-pointer" />
+        <text x="80" y="86" className="compass-value">{heading === null ? '—' : `${Math.round(heading) % 360}°`}</text>
+      </svg>
+      <span className="visual-caption">{heading === null ? 'North unavailable' : calibrated ? 'Manually calibrated north' : 'Sensor north may be magnetic'}</span>
+    </div>
+  )
 }
 
 export default function PointingGuide({ direction }: { direction: EarthDirection | null }) {
@@ -70,7 +94,8 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
     if (!mountedRef.current || generation !== generationRef.current) return
 
     let activeEvent: string | null = null
-    let lastUpdate = 0
+    let lastUpdate = -Infinity
+    let compassReading: { heading: number; time: number } | null = null
     const timer = window.setTimeout(() => {
       cleanupRef.current?.()
       cleanupRef.current = null
@@ -79,15 +104,27 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
     }, 5000)
     const onOrientation = (event: DeviceOrientationEvent) => {
       if (event.alpha === null || event.beta === null || !Number.isFinite(event.alpha) || !Number.isFinite(event.beta)) return
+      const now = performance.now()
+      const compass = sensorCompassHeading(event)
+      if (compass !== null) compassReading = { heading: compass, time: now }
       if (activeEvent && activeEvent !== event.type) return
       activeEvent = event.type
-      const now = performance.now()
       if (now - lastUpdate < 100) return
       lastUpdate = now
       window.clearTimeout(timer)
       setStatus('ready')
       setMessage('')
-      setReading({ ...phoneDirection(event.alpha, event.beta), landscape: isLandscape() })
+      const gamma = event.gamma !== null && Number.isFinite(event.gamma) ? event.gamma : null
+      const flat = gamma !== null
+        && Math.cos(event.beta * Math.PI / 180) * Math.cos(gamma * Math.PI / 180) >= Math.cos(15 * Math.PI / 180)
+      setReading({
+        ...phoneDirection(event.alpha, event.beta),
+        alpha: event.alpha,
+        beta: event.beta,
+        gamma,
+        compass: flat && compassReading && now - compassReading.time < 1500 ? compassReading.heading : null,
+        landscape: isLandscape(),
+      })
     }
     window.addEventListener('deviceorientation', onOrientation)
     window.addEventListener('deviceorientationabsolute', onOrientation)
@@ -109,7 +146,10 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
   }
 
   const canCalibrate = reading !== null && !reading.landscape
-    && reading.bearing !== null && Math.abs(reading.depression) <= 10
+    && reading.bearing !== null
+    && (reading.gamma === null
+      ? Math.abs(reading.depression) <= 10
+      : Math.cos(reading.beta * Math.PI / 180) * Math.cos(reading.gamma * Math.PI / 180) >= Math.cos(10 * Math.PI / 180))
   const heading = reading?.bearing !== null && reading?.bearing !== undefined && northReference !== null
     ? normalizeHeading(reading.bearing - northReference)
     : null
@@ -120,10 +160,10 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
 
   return (
     <section className="pointing-guide" aria-label="Direction through Earth">
-      <span className="eyebrow">Point toward the other city</span>
+      <span className="eyebrow">Point toward the other location</span>
       {!direction ? (
         <>
-          <p>Choose two different cities to calculate a direction.</p>
+          <p>Choose two different locations to calculate a direction.</p>
           {status !== 'idle' && <button type="button" className="guide-button" onClick={stop}>Stop phone guidance</button>}
         </>
       ) : (
@@ -138,7 +178,7 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
               <strong>{direction.depression.toFixed(1)}° down</strong>
             </div>
           </div>
-          <p>These directions apply at the selected starting city, not necessarily where you are now.</p>
+          <p>These directions apply at the selected starting location, not necessarily where you are now.</p>
           <p>Hold your phone in portrait with its screen facing up. Point its top edge toward the target and tilt it toward the ground.</p>
           {status === 'idle' || status === 'error' ? (
             <button type="button" className="guide-button" onClick={start}>Enable phone guidance</button>
@@ -154,8 +194,25 @@ export default function PointingGuide({ direction }: { direction: EarthDirection
               ) : (
                 <>
                   <p>To calibrate, hold the phone flat with its top edge pointing to <strong>true north</strong>, then select Set north. Magnetic north can differ.</p>
+                  <div className="sensor-visuals">
+                    <Compass heading={northReference === null ? reading.compass : heading} calibrated={northReference !== null} />
+                    {northReference !== null && reading.gamma !== null ? (
+                      <AimingGlobe direction={direction} pose={{
+                        alpha: reading.alpha,
+                        beta: reading.beta,
+                        gamma: reading.gamma,
+                        northReference,
+                      }} />
+                    ) : (
+                      <div className="aiming-visual aiming-placeholder">
+                        <span className="visual-title">Aiming globe</span>
+                        <p>{reading.gamma === null ? 'Full orientation readings are unavailable on this device.' : 'Set north to show the aiming globe.'}</p>
+                      </div>
+                    )}
+                  </div>
+                  {northReference === null && <p>Hold the phone flat for the approximate sensor compass. If north is unavailable, use another trusted reference.</p>}
                   <button type="button" className="guide-button" disabled={!canCalibrate} onClick={() => setNorthReference(reading.bearing)}>Set north</button>
-                  {!canCalibrate && <p>Hold the top edge approximately horizontal to calibrate.</p>}
+                  {!canCalibrate && <p>Hold the phone flat to calibrate.</p>}
                   {northReference !== null && (
                     <div className="guidance-readout" aria-live="polite">
                       <strong>{turn === null

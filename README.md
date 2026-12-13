@@ -1,30 +1,26 @@
 # Through the Earth
 
-A mobile-first globe for comparing two cities. Enter a starting city and another city, resolve them with an explicit search, then view their coordinates and markers on a CesiumJS globe. CesiumJS also supplies WGS84 coordinate conversions and distance calculations.
+A mobile-first globe for comparing two locations. Choose two built-in cities, then view their coordinates and markers on a CesiumJS globe. CesiumJS also supplies WGS84 coordinate conversions and distance calculations.
 
-Drag the globe to rotate it. Use the mouse wheel or a two-finger pinch to zoom. Selecting a city recentres the view.
+Drag the globe to rotate it. Use the mouse wheel or a two-finger pinch to zoom. Applying locations recentres the view. The city list can be changed in `src/locations.ts`; its approximate city reference coordinates are based on [Wikipedia](https://en.wikipedia.org/).
 
 ## Pointing through Earth
 
-For two selected cities, Cesium converts their WGS84 positions to Earth-centred coordinates and transforms their difference into the starting city's local east-north-up frame. The app displays the true-north bearing and angle below the local horizontal for the straight chord through Earth, not a surface route. No direction is shown for identical locations; at a directly downward target, the bearing is undefined.
+For two selected locations, Cesium converts their WGS84 positions to Earth-centred coordinates and transforms their difference into the starting location's local east-north-up frame. The app displays the true-north bearing and angle below the local horizontal for the straight chord through Earth, not a surface route. No direction is shown for identical locations; at a directly downward target, the bearing is undefined.
 
-The optional phone guide uses browser orientation events, not GPS. It requires HTTPS (or localhost), permission where requested, and a phone held in portrait. Hold the phone flat, point its top edge to **true north** using a trusted reference, and press **Set north**. Then point the top edge toward the target and tilt it downward. This manual calibration aligns the sensor's reference with true north; it does not calculate magnetic declination. Sensor readings can drift or be disturbed, and the guide is approximate. Browser support varies; if unavailable, the calculated bearing and angle remain visible. The direction is valid at the selected starting city, not automatically at the user's actual location.
+The optional phone guide uses browser orientation events, not GPS. It requires HTTPS (or localhost), permission where requested, and a phone held in portrait. Hold the phone flat, point its top edge to **true north** using a trusted reference, and press **Set north**. Then point the top edge toward the target and tilt it downward. This manual calibration aligns the sensor's reference with true north; it does not calculate magnetic declination. Sensor readings can drift or be disturbed, and the guide is approximate. Browser support varies; if unavailable, the calculated bearing and angle remain visible. The direction is valid at the selected starting location, not automatically at the user's actual location.
 
-## Map tiles and privacy
+When a compatible sensor supplies an absolute compass heading, the guide displays an approximate sensor compass while the phone is flat. This may indicate magnetic rather than true north and must not be used as an assumed true-north reference. If no absolute heading is available, use another trusted reference to calibrate. Once calibrated, the compass tracks the phone's top edge and the transparent aiming globe follows the phone's rotation as viewed along that edge. Blue marks the starting point and orange marks the destination, including when it is on the far side of the Earth. Aim until the markers overlap; if pointing in the opposite direction, the guide says to point the other way. The globe is a spherical illustration based on the calculated bearing and downward angle, not a geographic map or exact ellipsoid. It needs complete orientation readings, including roll; text guidance can still work without roll.
 
-The globe loads standard street-map tiles directly from OpenStreetMap as the user navigates. These tiles show more detail at higher zoom levels; they are not satellite imagery. No API key is required.
+## Privacy and external services
 
-The OpenStreetMap Foundation receives the user's IP address and tile requests, which reveal the approximate areas and zoom levels viewed. Requests use HTTPS, but are visible to the service receiving them. Review the [OSMF privacy policy](https://osmfoundation.org/wiki/Privacy_Policy) and consider whether this is suitable for the app's users. The information panel also discloses this to users.
+The globe uses a locally hosted Earth image. It does not request OpenStreetMap tiles and does not gain map detail when zooming. The app has no geocoding service or autocomplete: built-in city coordinates work without external lookups.
 
-The public tile service is best-effort and subject to the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The app displays attribution on the globe, uses the standard HTTPS URL and browser caching, and does not provide bulk downloading or offline prefetching. For higher traffic, use a suitable tile provider or a separately hosted tileset.
+The app does not request GPS access. Coordinates, orientation readings, transformations and through-Earth calculations stay in the browser; the app does not send them to a service or save movement histories. It does not include analytics, advertising or third-party telemetry.
 
-## City lookup
+The hosting provider still receives requests for the application files and the user's IP address. For GitHub Pages, see the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). HTTPS protects data in transit but does not prevent the receiving service from seeing request information.
 
-The app uses the public Nominatim search endpoint. Requests are only made after the user submits the two-city form; there is no GPS or reverse geocoding, and orientation readings do not trigger searches. Results are cached in memory for the page session, duplicate concurrent queries are coalesced, and requests from one browser tab are spaced at least 1.1 seconds apart.
-
-Nominatim's public service is capacity-limited. Its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) sets a maximum of one request per second across the whole application, expects identifying requests and visible attribution, and strongly discourages periodic lookups. A static GitHub Pages app cannot enforce a global rate limit across all visitors. This setup is therefore for low/moderate traffic; for a larger public audience, use a geocoding provider designed for application traffic or add a server-side proxy with shared rate limiting and caching.
-
-Search text is sent directly to Nominatim over HTTPS. No API key is required. The UI displays OpenStreetMap attribution and links to its [copyright and license information](https://www.openstreetmap.org/copyright).
+If external mapping or geocoding is added later, its provider can receive users' IP addresses and the requested map areas or place names. Disclose the provider and its privacy policy before use. OpenStreetMap services have separate [tile](https://operations.osmfoundation.org/policies/tiles/) and [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) usage policies and require appropriate attribution. Public Nominatim's limit is one request per second across the whole application; a static browser-only app cannot enforce that limit across visitors. Use a properly rate-limited shared service or a suitable alternative rather than calling it directly.
 
 ## Local development
 
@@ -51,4 +47,4 @@ npm run preview
 3. The included workflow builds and deploys on every push to `main`.
 4. The public URL will be `https://<owner>.github.io/<repository>/`.
 
-No Cesium ion token or other key is required; the viewer uses OpenStreetMap tiles, the WGS84 ellipsoid, and Cesium's local geometry APIs, not hosted Cesium services. The Vite configuration serves and copies Cesium's assets and workers under the configured GitHub Pages base path.
+No Cesium ion token or other key is required; the viewer uses a local Earth image, the WGS84 ellipsoid, and Cesium's local geometry APIs, not hosted Cesium services. The Vite configuration serves and copies Cesium's assets and workers under the configured GitHub Pages base path.

@@ -6,10 +6,9 @@ import {
   Color,
   ConstantPositionProperty,
   ConstantProperty,
-  Credit,
   Ellipsoid,
   Entity,
-  OpenStreetMapImageryProvider,
+  SingleTileImageryProvider,
   Viewer,
 } from 'cesium'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
@@ -88,27 +87,24 @@ export default function Globe({ origin, destination }: GlobeProps) {
     }
 
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(0, 0, overviewHeight(viewer)) })
-    const imagery = new OpenStreetMapImageryProvider({
-      url: 'https://tile.openstreetmap.org/',
-      maximumLevel: 19,
-      credit: new Credit(
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-        true,
-      ),
+    const imagery = new SingleTileImageryProvider({
+      url: `${import.meta.env.BASE_URL}earth-atmos.jpg`,
+      tileWidth: 2048,
+      tileHeight: 1024,
     })
     const removeImageryErrorListener = imagery.errorEvent.addEventListener((reason: unknown) => {
-      console.error('Unable to load OpenStreetMap tiles:', reason)
-      setError('Some map tiles could not be loaded. Check your connection and try again.')
+      console.error('Unable to load the Earth texture:', reason)
+      setError('The local Earth texture could not be loaded.')
     })
     viewer.imageryLayers.addImageryProvider(imagery)
 
     const originMarker = viewer.entities.add({
-      name: 'Starting city',
+      name: 'Starting location',
       show: false,
       point: { pixelSize: 12, color: Color.DODGERBLUE, outlineColor: Color.WHITE, outlineWidth: 2 },
     })
     const destinationMarker = viewer.entities.add({
-      name: 'Other city',
+      name: 'Other location',
       show: false,
       point: { pixelSize: 12, color: Color.CORAL, outlineColor: Color.WHITE, outlineWidth: 2 },
     })
@@ -142,7 +138,7 @@ export default function Globe({ origin, destination }: GlobeProps) {
   }, [origin, destination])
 
   return (
-    <div className="globe" aria-label="Interactive Earth globe showing selected cities">
+    <div className="globe" aria-label="Interactive Earth globe showing selected locations">
       <div className="cesium-host" ref={hostRef} />
       {error && <p className="globe-error" role="alert">{error}</p>}
     </div>

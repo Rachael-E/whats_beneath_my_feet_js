@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import Globe from './Globe'
 import PointingGuide from './PointingGuide'
-import { directionThroughEarth, formatDistance } from './geodesy'
-import { searchCities, type CityResult } from './geocoding'
+import { directionThroughEarth, formatDistance, type GeoPoint } from './geodesy'
+import { cities } from './locations'
 
 function formatCoordinate(value: number, axis: 'lat' | 'lon') {
   const hemisphere = axis === 'lat'
@@ -11,113 +11,58 @@ function formatCoordinate(value: number, axis: 'lat' | 'lon') {
   return `${Math.abs(value).toFixed(4)}° ${hemisphere}`
 }
 
-function CityChoices({
+function LocationFields({
   title,
-  results,
-  selected,
-  onSelect,
+  value,
+  excluded,
+  onChange,
 }: {
   title: string
-  results: CityResult[]
-  selected: CityResult | null
-  onSelect: (result: CityResult) => void
+  value: string
+  excluded: string
+  onChange: (value: string) => void
 }) {
-  if (results.length === 0) return null
   return (
-    <section className="city-results" aria-label={`${title} search results`}>
-      <span className="eyebrow">{title} matches</span>
-      <div className="result-list">
-        {results.map((result) => (
-          <button
-            type="button"
-            className={`result-option${selected?.id === result.id ? ' selected' : ''}`}
-            key={result.id}
-            onClick={() => onSelect(result)}
-          >
-            <span>{result.name}</span>
-            <small>{result.type} · {formatCoordinate(result.lat, 'lat')}, {formatCoordinate(result.lon, 'lon')}</small>
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="location-fields">
+      <label>
+        {title}
+        <select
+          required
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Choose a location</option>
+          {cities.filter((city) => city.id !== excluded).map((city) => (
+            <option key={city.id} value={city.id}>{city.name}</option>
+          ))}
+        </select>
+      </label>
+    </div>
   )
 }
 
 export default function App() {
-  const [originQuery, setOriginQuery] = useState('')
-  const [destinationQuery, setDestinationQuery] = useState('')
-  const [originResults, setOriginResults] = useState<CityResult[]>([])
-  const [destinationResults, setDestinationResults] = useState<CityResult[]>([])
-  const [origin, setOrigin] = useState<CityResult | null>(null)
-  const [destination, setDestination] = useState<CityResult | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
-  const [searchError, setSearchError] = useState('')
+  const [originSelection, setOriginSelection] = useState('')
+  const [destinationSelection, setDestinationSelection] = useState('')
+  const [origin, setOrigin] = useState<GeoPoint | null>(null)
+  const [destination, setDestination] = useState<GeoPoint | null>(null)
+  const [error, setError] = useState('')
   const [showInfo, setShowInfo] = useState(false)
 
-  const changeOriginQuery = (value: string) => {
-    setOriginQuery(value)
-    setOrigin(null)
-    setOriginResults([])
-    setSearchError('')
-  }
-
-  const changeDestinationQuery = (value: string) => {
-    setDestinationQuery(value)
-    setDestination(null)
-    setDestinationResults([])
-    setSearchError('')
-  }
-
-  const findCities = async (event: FormEvent<HTMLFormElement>) => {
+  const applyLocations = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!originQuery.trim() || !destinationQuery.trim()) {
-      setSearchError('Enter both cities before searching.')
+    const first = cities.find((city) => city.id === originSelection)
+    const second = cities.find((city) => city.id === destinationSelection)
+    if (!first || !second || first.id === second.id) {
+      setError('Choose two different locations.')
       return
     }
-
-    setIsSearching(true)
-    setSearchError('')
-    setOrigin(null)
-    setDestination(null)
-    setOriginResults([])
-    setDestinationResults([])
-
-    const lookup = async (query: string) => {
-      try {
-        return { results: await searchCities(query), error: '' }
-      } catch (error) {
-        return {
-          results: [],
-          error: error instanceof Error ? error.message : 'The place search failed.',
-        }
-      }
-    }
-
-    try {
-      const [originLookup, destinationLookup] = await Promise.all([
-        lookup(originQuery),
-        lookup(destinationQuery),
-      ])
-      setOriginResults(originLookup.results)
-      setDestinationResults(destinationLookup.results)
-      setOrigin(originLookup.results[0] ?? null)
-      setDestination(destinationLookup.results[0] ?? null)
-
-      const messages = [
-        originLookup.error && `Starting city: ${originLookup.error}`,
-        destinationLookup.error && `Other city: ${destinationLookup.error}`,
-        originLookup.results.length === 0 && !originLookup.error && 'No match found for the starting city.',
-        destinationLookup.results.length === 0 && !destinationLookup.error && 'No match found for the other city.',
-      ].filter(Boolean)
-      setSearchError(messages.join(' '))
-    } finally {
-      setIsSearching(false)
-    }
+    setError('')
+    setOrigin(first)
+    setDestination(second)
   }
 
-  const direction = origin && destination
-    ? directionThroughEarth(origin, destination)
-    : null
+  const direction = origin && destination ? directionThroughEarth(origin, destination) : null
 
   return (
     <main>
@@ -138,58 +83,27 @@ export default function App() {
       </section>
 
       <section className="data-panel">
-        <form className="places-form" onSubmit={findCities}>
+        <form className="places-form" onSubmit={applyLocations}>
           <div className="form-heading">
-            <div>
-              <span className="eyebrow">A line across the planet</span>
-              <h1>Choose two cities</h1>
-            </div>
+            <span className="eyebrow">A line across the planet</span>
+            <h1>Choose two locations</h1>
           </div>
           <div className="city-fields">
-            <label>
-              Starting city
-              <input
-                autoComplete="off"
-                required
-                disabled={isSearching}
-                value={originQuery}
-                onChange={(event) => changeOriginQuery(event.target.value)}
-                placeholder="e.g. Edinburgh, UK"
-              />
-            </label>
-            <label>
-              Other city
-              <input
-                autoComplete="off"
-                required
-                disabled={isSearching}
-                value={destinationQuery}
-                onChange={(event) => changeDestinationQuery(event.target.value)}
-                placeholder="e.g. Sydney, Australia"
-              />
-            </label>
+            <LocationFields title="Starting location" value={originSelection} excluded={destinationSelection} onChange={(value) => {
+              setOriginSelection(value)
+              setOrigin(null)
+              setError('')
+            }} />
+            <LocationFields title="Other location" value={destinationSelection} excluded={originSelection} onChange={(value) => {
+              setDestinationSelection(value)
+              setDestination(null)
+              setError('')
+            }} />
           </div>
-          <button className="search-button" type="submit" disabled={isSearching}>
-            {isSearching ? 'Finding cities…' : 'Find both cities'}
-          </button>
+          <button className="search-button" type="submit">Show locations</button>
         </form>
 
-        {searchError && <p className="lookup-message" role="alert">{searchError}</p>}
-
-        <div className="results-grid">
-          <CityChoices
-            title="Starting city"
-            results={originResults}
-            selected={origin}
-            onSelect={setOrigin}
-          />
-          <CityChoices
-            title="Other city"
-            results={destinationResults}
-            selected={destination}
-            onSelect={setDestination}
-          />
-        </div>
+        {error && <p className="lookup-message" role="alert">{error}</p>}
 
         <div className="metrics">
           <div>
@@ -207,10 +121,6 @@ export default function App() {
         </div>
 
         <PointingGuide direction={direction} />
-
-        <p className="provider-credit">
-          City search by Nominatim · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
-        </p>
       </section>
 
       {showInfo && (
@@ -219,12 +129,13 @@ export default function App() {
             <button className="modal-close" onClick={() => setShowInfo(false)} aria-label="Close">×</button>
             <span className="eyebrow">How it works</span>
             <h2>Choose two places</h2>
-            <p>Enter a starting city and another city, then search. Pick the matching result for each; their coordinates are placed on the globe.</p>
-            <p>Drag the globe to rotate it. Scroll or pinch to zoom.</p>
-            <p>Phone guidance estimates the straight line through Earth from the selected starting city. It requires motion permission and manual true-north calibration in portrait orientation.</p>
-            <p>Map tiles are loaded from OpenStreetMap. The provider receives your IP address and can infer the map areas you view.</p>
-            <p>Searches only happen when you submit the form. City queries are cached for this session. Nominatim receives the city text you search for and your IP address. See the <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noreferrer">OpenStreetMap privacy policy</a>.</p>
-            <p>Geocoding data is provided by OpenStreetMap contributors under the ODbL.</p>
+            <p>Choose two built-in cities, then select Show locations. Their approximate coordinates appear below the globe.</p>
+            <p>Drag the globe to rotate it. Scroll or pinch to zoom. The locally hosted globe image does not gain detail as you zoom.</p>
+            <p>Phone guidance estimates the straight line through Earth from the selected starting location. It requires motion permission and manual true-north calibration in portrait orientation. The sensor compass is approximate and may show magnetic north instead of true north.</p>
+            <p>The transparent aiming globe is a spherical illustration, not a map. Its two markers overlap when the phone points along the through-Earth line.</p>
+            <p>The app does not use GPS, geocoding, or external map tiles. Coordinates, calculations and orientation readings stay in your browser and are not saved as a history.</p>
+            <p>The hosting provider receives your IP address when you load the app.</p>
+            <p>If a third-party mapping or geocoding service is added in future, it may receive your IP address and the areas or place names requested. HTTPS protects requests in transit but does not hide them from the receiving service.</p>
           </section>
         </div>
       )}
