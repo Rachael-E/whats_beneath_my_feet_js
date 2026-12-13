@@ -40,24 +40,22 @@ function Compass({ heading, calibrated }: { heading: number | null; calibrated: 
   )
 }
 
-export function DirectionSummary({ direction }: { direction: EarthDirection | null }) {
+export function DirectionSummary({ direction, startingLocation }: { direction: EarthDirection | null; startingLocation?: string }) {
+  const title = `Orientation relative to ${startingLocation ?? 'starting location'}`
   return (
-    <section className="direction-summary" aria-label="Direction through Earth">
-      <span className="eyebrow">Point toward the other location</span>
+    <section className="direction-summary" aria-label={title}>
+      <span className="eyebrow">{title}</span>
       {direction ? (
-        <>
-          <div className="direction-values">
-            <div>
-              <span>True-north bearing</span>
-              <strong>{direction.bearing === null ? 'Straight down' : `${Math.round(direction.bearing) % 360}° ${compassDirection(direction.bearing)}`}</strong>
-            </div>
-            <div>
-              <span>Angle below horizontal</span>
-              <strong>{direction.depression.toFixed(1)}° down</strong>
-            </div>
+        <div className="direction-values">
+          <div>
+            <span>True-north bearing</span>
+            <strong>{direction.bearing === null ? 'Straight down' : `${Math.round(direction.bearing) % 360}° ${compassDirection(direction.bearing)}`}</strong>
           </div>
-          <p>These directions apply at the selected starting location, not necessarily where you are now.</p>
-        </>
+          <div>
+            <span>Angle below horizontal</span>
+            <strong>{direction.depression.toFixed(1)}° down</strong>
+          </div>
+        </div>
       ) : <p>Choose two different locations to calculate a direction.</p>}
     </section>
   )
@@ -255,14 +253,13 @@ export default function PointingGuide({
               <>
                 <p>Point the phone&apos;s top edge toward the target and tilt it toward the ground.</p>
                 <div className="guidance-readout" aria-live="polite">
-                  <strong>{turn === null
-                    ? direction.bearing === null ? 'Bearing is not needed: aim straight down.' : 'Heading unavailable while pointing vertically.'
-                    : Math.abs(turn) < 3 ? 'Approximately on bearing' : `Turn ${Math.round(Math.abs(turn))}° ${turn > 0 ? 'right' : 'left'}`}</strong>
-                  <span>{tilt !== null && (Math.abs(tilt) < 3 ? 'Approximately on angle' : `Tilt ${Math.round(Math.abs(tilt))}° ${tilt > 0 ? 'down' : 'up'}`)}</span>
+                  <span>{turn === null
+                    ? direction.bearing === null ? 'Aim straight down' : 'Heading unavailable'
+                    : Math.abs(turn) < 3 ? 'Near bearing' : `Turn ${Math.round(Math.abs(turn))}° ${turn > 0 ? 'right' : 'left'}`}</span>
+                  <span>{tilt !== null && (Math.abs(tilt) < 3 ? 'Near angle' : `Tilt ${Math.round(Math.abs(tilt))}° ${tilt > 0 ? 'down' : 'up'}`)}</span>
                 </div>
               </>
             )}
-            <p>Sensor readings can drift or be inaccurate. This is approximate guidance, not navigation.</p>
           </>
         )
       )}

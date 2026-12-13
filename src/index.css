@@ -103,13 +103,13 @@ main {
 .pointing-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .aiming-mode { grid-template-rows: 58px auto auto; }
 .direction-values { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
-.direction-values div, .guidance-readout { display: grid; gap: 4px; }
+.direction-values div { display: grid; gap: 4px; }
 .direction-values span { color: #91a6a9; font-size: 11px; }
 .direction-values strong { font-size: 16px; }
 .guide-button { min-height: 44px; padding: 9px 12px; border: 1px solid rgba(185,212,214,.4); border-radius: 6px; background: transparent; color: #d7ebed; font-size: 13px; font-weight: 650; }
 .guide-button:disabled { opacity: .5; cursor: not-allowed; }
-.guidance-readout { margin-top: 12px; color: #b9d4d6; font-size: 14px; }
-.guidance-readout span { font-size: 12px; }
+.guidance-readout { display: flex; gap: clamp(6px, 2vw, 16px); margin-top: 12px; color: #b9d4d6; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.reading-notice { margin: 16px 0 0; color: #a6b5b7; font-size: 12px; }
 .sensor-visuals { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); align-items: start; gap: 10px; margin: 14px 0; }
 .compass-visual, .aiming-visual { display: grid; justify-items: center; gap: 5px; min-width: 0; text-align: center; }
 .compass-visual svg, .aiming-visual svg { display: block; width: 100%; max-width: 220px; }

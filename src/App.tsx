@@ -89,8 +89,8 @@ export default function App() {
           </div>
         </div>
 
-        <DirectionSummary direction={direction} />
-
+        <DirectionSummary direction={direction} startingLocation={origin?.name} />
+        <p className="reading-notice">Readings are approximate!</p>
       </section>
 
       {showInfo && (
@@ -105,7 +105,6 @@ export default function App() {
               <li>Hold the phone flat, screen up, with its top edge pointing to true north using a trusted reference, then select <strong>Set north</strong>. The sensor compass may show magnetic north.</li>
               <li>Point the phone&apos;s top edge toward the destination and tilt it downward until the globe markers overlap. Use <strong>Back to map</strong> to stop guidance.</li>
             </ol>
-            <p>Guidance applies at the selected starting city and is approximate, not navigation.</p>
           </section>
         </div>
       )}

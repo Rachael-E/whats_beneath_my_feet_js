@@ -10,6 +10,7 @@ describe('location selection', () => {
     expect(html).not.toContain('Show locations')
     expect(html).not.toContain('Starting coordinates')
     expect(html).not.toContain('Other coordinates')
+    expect(html).toContain('Readings are approximate!')
   })
 
   it('does not display a privacy section', () => {
